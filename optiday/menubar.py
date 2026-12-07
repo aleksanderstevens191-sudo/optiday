@@ -45,6 +45,7 @@ class OptiDayApp(rumps.App):
             self.pause_item,
             None,
             rumps.MenuItem("Live view", callback=self.open_live),
+            rumps.MenuItem("School briefing", callback=self.open_school),
             rumps.MenuItem("Today's plan", callback=self.open_plan),
             rumps.MenuItem("Open today's report", callback=self.open_today),
             self.agents_item,
@@ -110,6 +111,9 @@ class OptiDayApp(rumps.App):
     def open_plan(self, _):
         open_url(f"{self.dash.url}/plan")
 
+    def open_school(self, _):
+        open_url(f"{self.dash.url}/school")
+
     def open_agents(self, _):
         open_url(f"{self.dash.url}/plan#agents")
 
@@ -162,6 +166,8 @@ def run_app() -> None:
             macos.watch_workspace(on_switch=rec.poke, on_sleep=rec.on_sleep, on_wake=rec.poke)]
     ctx.poke = rec.poke
     rec.listeners.append(ctx.live_state().ingest)
+    from .school import ScreenWatcher
+    rec.listeners.append(ScreenWatcher(ctx.store, ctx.cfg).ingest)
     threading.Thread(target=rec.run, args=(stop,), name="recorder", daemon=True).start()
     runner = automations.Runner(ctx.store, ctx.cfg, notify=notify)
     dash = Dashboard(ctx, runner=runner).start()

@@ -435,7 +435,8 @@ def _download(url: str, timeout: float) -> str:
     if not url.lower().startswith("https://"):
         raise ValueError("calendar address must start with https:// or webcal://")
     req = urllib.request.Request(url, headers={"User-Agent": "OptiDay calendar reader"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    from .net import urlopen
+    with urlopen(req, timeout=timeout) as r:
         data = r.read(15_000_000)
     return data.decode("utf-8", "replace")
 

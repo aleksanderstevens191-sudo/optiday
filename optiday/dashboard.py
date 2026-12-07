@@ -23,7 +23,8 @@ def _nav(day: str, days: list[str]) -> str:
     i = days.index(day) if day in days else -1
     newer = days[i - 1] if i > 0 else None
     older = days[i + 1] if 0 <= i < len(days) - 1 else None
-    parts = ['<nav class="nav"><a href="/live">Live</a><a href="/plan">Today</a><a href="/">All days</a>']
+    parts = ['<nav class="nav"><a href="/live">Live</a><a href="/school">School</a><a href="/plan">Today</a>'
+             '<a href="/">All days</a>']
     if older:
         parts.append(f'<a href="/day/{older}">← {older}</a>')
     if newer:
@@ -90,6 +91,12 @@ def make_handler(ctx: Context, port: int, runner=None):
                 nav = '<nav class="nav"><a href="/">All days</a><span class="sp"></span>' \
                       f'<a href="/day/{ctx.store.today()}">Today\'s full report</a></nav>'
                 return self._send(200, report_html.render_plan(plan, nav=nav))
+            if path == "/school":
+                from . import school
+                from .school_html import render_school
+                b = ctx.school_briefing(force="refresh=1" in query)  # sources are cached, so this is quick
+                nav = '<nav class="nav"><a href="/live">Live</a><a href="/plan">Today</a><a href="/">All days</a></nav>'
+                return self._send(200, render_school(b, school.zone(ctx.cfg), nav=nav))
             m = re.match(r"^/day/(\d{4}-\d{2}-\d{2})$", path)
             if m:
                 day = m.group(1)
@@ -143,6 +150,13 @@ def make_handler(ctx: Context, port: int, runner=None):
                     return self._send(400, "bad request", "text/plain")
                 ctx.set_paused(body["paused"])
                 return self._send(200, json.dumps(ctx.live_state().snapshot()), "application/json")
+            if self.path == "/api/school/done":
+                from . import school
+                key = str(body.get("key", ""))
+                if not re.fullmatch(r"[0-9a-f]{12}", key) or not isinstance(body.get("done", True), bool):
+                    return self._send(400, "bad request", "text/plain")
+                school.set_done(ctx.store, key, body.get("done", True))
+                return self._send(200, '{"ok":true}', "application/json")
             if self.path == "/api/automation":
                 aid, action = str(body.get("id", "")), str(body.get("action", ""))
                 task = body.get("task")

@@ -234,6 +234,10 @@ def suggest(store, cfg, day: str, segments: list[Segment], actions: list[dict], 
         if p is not None:
             recent[d] = p
     cands = find_loops(segments) + find_templated_emails(actions) + find_routines(recent)
+    if (cfg.get("school", {}) or {}).get("enabled"):
+        from .school import is_school_handoff, learned_portals
+        portals = list((cfg.get("school", {}) or {}).get("portal_hosts", [])) + learned_portals(store)
+        cands = [c for c in cands if not is_school_handoff(c.get("places", []), portals)]
     for c in cands:
         key = c["kind"] + ":" + ",".join(sorted(c.get("places", []))) + c.get("template", "")
         aid = _id(key)
@@ -266,12 +270,12 @@ def queue(store, include_closed: bool = False, max_age_days: int = 7) -> list[di
     for it in items:
         if it["status"] == "suggested" and now - it.get("updated", it["created"]) > max_age_days * 86400:
             continue
-        if not include_closed and it["status"] in ("dismissed",):
+        if not include_closed and it["status"] in ("dismissed", "replaced"):
             continue
         if not include_closed and it["status"] in ("done", "failed") and now - it.get("finished", now) > 3 * 86400:
             continue
         out.append(it)
-    order = {"running": 0, "suggested": 1, "approved": 2, "failed": 3, "done": 4, "dismissed": 5}
+    order = {"running": 0, "suggested": 1, "approved": 2, "failed": 3, "done": 4, "replaced": 5, "dismissed": 6}
     return sorted(out, key=lambda x: (order.get(x["status"], 9), -x.get("updated", 0)))
 
 

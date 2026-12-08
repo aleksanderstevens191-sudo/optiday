@@ -111,6 +111,32 @@ days_back = 3
 # iCloud: Calendar app → share calendar → Public. Or run: optiday connect-calendar
 ics_urls = []
 
+[school]
+# The school briefing: one page each morning with what's due on Canvas, today's meetings and free
+# time, emails waiting on you, degree-planner (Stellic) and student-portal to-dos, and a distraction
+# plan. Set up with:  optiday connect-canvas   (and connect-calendar / connect-email)
+enabled = false
+# Canvas → Calendar → "Calendar Feed" (bottom right) → copy the address.
+canvas_ics_url = ""
+# Optional, for submitted/not-submitted and grade weights: your Canvas address, e.g.
+# "https://canvas.myschool.edu", plus an access token (saved in the Keychain by connect-canvas).
+canvas_url = ""
+days_ahead = 7
+# Your day, for free blocks. A deep-work block of this many minutes is proposed at deep_work_at
+# when that's free, otherwise in your longest free block.
+day_start = "08:00"
+day_end = "23:00"
+deep_work_minutes = 90
+deep_work_at = "17:00"
+# Empty = this Mac's time zone. Example: "America/New_York"
+timezone = ""
+# Student portal pages to read to-dos/holds from (any .edu page is also checked).
+portal_hosts = []
+portal_name = ""
+degree_name = "Stellic"
+# A copy of each morning's briefing, as Markdown (only readable by you).
+save_to = "~/.optiday/automation/school_briefing.md"
+
 [agents]
 # OptiDay spots tedious things you repeat and suggests handing them to an agent.
 # NOTHING runs until you click Approve on the suggestion. Approved tasks run at this time the

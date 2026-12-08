@@ -156,7 +156,9 @@ def _fetch_folder(conn, folder: str, since: dt.date, limit: int) -> list[Mail]:
 def fetch(address: str, password: str, host: str = "", days_back: int = 3, connect=None) -> dict:
     """Returns {"inbox": [Mail], "sent": [Mail]} for the last few days."""
     host = host or guess_host(address)
-    connect = connect or (lambda h: imaplib.IMAP4_SSL(h, 993, timeout=30))
+    if connect is None:
+        from .net import ssl_context
+        connect = lambda h: imaplib.IMAP4_SSL(h, 993, ssl_context=ssl_context(), timeout=30)  # noqa: E731
     conn = connect(host)
     try:
         conn.login(address, password)

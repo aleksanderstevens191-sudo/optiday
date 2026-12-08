@@ -120,6 +120,13 @@ def doctor(request: bool = False) -> list[tuple[bool, str, str]]:
     rows.append((sys.version_info >= (3, 11), f"Python {sys.version.split()[0]}", "Re-run ./install.sh"))
     rows.append((True, f"Data folder: {data_dir()}", ""))
     rows.append((True, f"Settings: {config_path()}", ""))
+    try:
+        from .net import ssl_context
+        n_ca = ssl_context().cert_store_stats().get("x509_ca", 0)
+    except Exception:  # noqa: BLE001
+        n_ca = 0
+    rows.append((n_ca > 0, f"Secure connections ({n_ca} trusted root certificates)",
+                 "Re-run the installer so the certifi package is installed"))
     if sys.platform == "darwin":
         from .capture import macos
         sr = macos.screen_recording_granted()

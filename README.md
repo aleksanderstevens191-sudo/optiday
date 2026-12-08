@@ -4,7 +4,9 @@ A private Mac app that watches what you do all day and tells you **what you got 
 hour**, where your time went, and how to work better tomorrow. Every evening it also **gets
 tomorrow ready**: your meetings with context, the emails waiting on you with reply drafts, where
 you left off, and repetitive chores it can hand to an agent once you approve.
-And it has a **live tracker** you can leave open on a side monitor all day.
+And it has a **live tracker** you can leave open on a side monitor all day, and a **school
+briefing**: one page each morning with what's due on Canvas, your meetings and free time, emails
+waiting on you, and degree-planner / student-portal to-dos.
 Everything runs on your Mac (or on a private server you own). Nothing goes to any cloud.
 
 ![Live view](docs/live-view.png)
@@ -76,25 +78,54 @@ read it. Set your goals in Settings under `[live]`.
 
 ![Sample report](docs/sample-report.png)
 
-## Already have OptiDay? Upgrade to v0.4.1 (2 minutes)
+## School briefing (new in v0.5)
 
-1. Double-click **OptiDay-v0.4.1.zip** so you have a folder called **OptiDay-v0.4.1** in Downloads.
+One page, once each morning, instead of hopping between ChatGPT/Claude, Canvas, your degree
+planner, your student portal, Outlook and your calendar. Click **◉ → School briefing** (or run
+`~/.local/bin/optiday school`). In this order:
+
+1. **Today at a glance**: date, first meeting, free blocks (longest highlighted), and a 90-minute
+   deep-work block at 5pm when that's free, otherwise in your longest free block.
+2. **Due today / next 7 days** from Canvas: course, title, due time, and grade weight when known.
+3. **Waiting on you**: emails you haven't answered, who from, and "by Friday" when they said so.
+4. **Degree planner (Stellic) / student portal**: unmet requirements, courses tracked for next
+   term, holds and to-dos, word for word from the last time you opened those pages.
+5. **Distraction plan**: your daily distraction budget and yesterday's videos, saved for later.
+
+It never makes anything up. A source that isn't connected says so, with the command to connect
+it. A copy is saved as Markdown in `~/.optiday/automation/school_briefing.md`, and **Copy briefing
+for ChatGPT / Claude** puts the whole thing on your clipboard, so the briefing *is* the context.
+It also replaces OptiDay's "ChatGPT ↔ canvas" style agent suggestions.
+
+Connect, in Terminal (each one once):
+
+- `optiday connect-canvas`: Canvas → Calendar → **Calendar Feed** → copy the address. Optionally
+  add a Canvas access token so things you already submitted disappear and grade weights show.
+- `optiday connect-calendar` and `optiday connect-email` (Gmail: an app password).
+- `optiday connect-mail-app`: for school Outlook / Microsoft 365 mail, which blocks app passwords.
+  Add the account to the Mail app first; OptiDay asks Mail for sender, subject and time only.
+- `optiday school add "Course final" --due "2026-05-04 19:40" --end 21:40 --weight 25%` adds
+  something Canvas doesn't list. See [docs/SCHOOL_BRIEFING.md](docs/SCHOOL_BRIEFING.md).
+
+## Already have OptiDay? Upgrade to v0.5 (2 minutes)
+
+1. Double-click **OptiDay-v0.5.zip** so you have a folder called **OptiDay-v0.5** in Downloads.
 2. Open **Terminal**, paste this exact line, and press Enter:
    ```
-   bash ~/Downloads/OptiDay-v0.4.1/install.sh
+   bash ~/Downloads/OptiDay-v0.5/install.sh
    ```
-   Use the **v0.4.1** folder. At the end, the installer offers to delete older OptiDay folders
+   Use the **v0.5** folder. At the end, the installer offers to delete older OptiDay folders
    in Downloads: type **y**. Your history and settings are kept (they live in Application
    Support, not in Downloads). Running an older v0.4 folder by mistake is safe: it stops,
    changes nothing, and prints the right line. The v0.2 and v0.3 folders don't have that check.
-3. Click **◉ → Live view** in the menu bar.
+3. Run `~/.local/bin/optiday connect-canvas`, then click **◉ → School briefing**.
 
 ## Install (about 10 minutes, once)
 
-1. Double-click the downloaded zip so you have a folder called **OptiDay-v0.4.1** in Downloads.
+1. Double-click the downloaded zip so you have a folder called **OptiDay-v0.5** in Downloads.
 2. Open **Terminal** and paste this line, then press Enter (it works from any folder):
    ```
-   bash ~/Downloads/OptiDay-v0.4.1/install.sh
+   bash ~/Downloads/OptiDay-v0.5/install.sh
    ```
    Or double-click **Install OptiDay.command** inside the folder. If macOS says it can't be
    opened, go to System Settings → Privacy & Security, scroll down and click **Open Anyway**.
@@ -124,6 +155,7 @@ That's it. A **◉ 2:41** appears in your menu bar showing today's active time.
 |---|---|
 | *9am–10am: …* | Summary of the last full hour. Click it for the Today page |
 | Live view | The live tracker for your side monitor (see above) |
+| School briefing | Canvas, meetings, free time, emails waiting on you, Stellic/portal to-dos (see above) |
 | Today's plan | Meetings, emails waiting on you with drafts, where you left off, agent tasks, hours so far |
 | Open today's report | Opens the live report in your browser (served only to this Mac) |
 | Agent tasks | Chores OptiDay suggests handing to an agent, waiting for your OK |
@@ -281,6 +313,10 @@ morning     first use after 6am: refresh calendar + inbox → open the Today pag
 | `optiday/live.py` | The Live view's state: running totals, flow, focus sessions, nudges, long-poll |
 | `optiday/videos.py` | Learning / waste / not sure for each YouTube video, remembered from your answers |
 | `optiday/live_html.py` | The Live view page (dark and light, full screen, installable as an app window) |
+| `optiday/school.py` | The school briefing: Canvas feed/API, free time and deep work, degree/portal screen text |
+| `optiday/school_html.py` | The School page |
+| `optiday/mailapp_source.py` | Emails waiting on you from the Mail app (for Outlook / Microsoft 365) |
+| `optiday/net.py` | TLS with the certifi bundle, so a fresh python.org Python can connect |
 
 Developers can run the tests with `pip install -e '.[dev]' && pytest`.
 
@@ -292,6 +328,10 @@ Developers can run the tests with `pip install -e '.[dev]' && pytest`.
   Click **Allow**.
 - Email detection is most precise for Gmail (it reads the "Message sent" toast) and Apple Mail.
   The AI fills in the details for other clients when the screen text shows it.
+- Stellic and student portals have no public API for students, so the briefing uses the text
+  OptiDay read the last time you opened them. Open them once a week or so to keep it fresh.
+- The Canvas calendar feed doesn't say what you've already submitted. Click **Handed in**, or add
+  a Canvas access token in `optiday connect-canvas`.
 
 ## Teams and companies
 

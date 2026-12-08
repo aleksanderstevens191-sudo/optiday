@@ -6,6 +6,7 @@ import datetime as dt
 import json
 import logging
 import os
+import re
 import sys
 import threading
 import time
@@ -50,6 +51,8 @@ def cmd_record(a) -> None:
     runner = Runner(ctx.store, ctx.cfg, notify=notify)
     ctx.poke = rec.poke
     rec.listeners.append(ctx.live_state().ingest)
+    from .school import ScreenWatcher
+    rec.listeners.append(ScreenWatcher(ctx.store, ctx.cfg).ingest)
     dash = Dashboard(ctx, runner=runner).start()
     ctx.store.set_meta("dashboard-port", str(dash.port))
     threading.Thread(target=Scheduler(ctx, dash.url, before_report=rec.flush, recorder=rec, runner=runner).run,
@@ -304,6 +307,141 @@ def cmd_connect_calendar(a) -> None:
     print("Choose Restart OptiDay in the menu bar to start using it.")
 
 
+def cmd_school(a) -> None:
+    from . import school
+    from .config import set_config_value
+    from .service import Context
+    ctx = Context()
+    if a.action == "add":
+        if not a.title or not a.due:
+            sys.exit('Usage: optiday school add "Course final" --due "2026-05-04 19:40" [--end 21:40] '
+                     '[--course "ABC 101"] [--weight 25%]')
+        tz = school.zone(ctx.cfg)
+        try:
+            due = dt.datetime.fromisoformat(a.due).replace(tzinfo=tz)
+        except ValueError:
+            sys.exit("--due must look like 2026-05-04 19:40")
+        end = None
+        if a.end:
+            try:
+                h, m = (int(x) for x in a.end.split(":"))
+            except ValueError:
+                sys.exit("--end must look like 21:40")
+            end = due.replace(hour=h, minute=m).timestamp()
+        it = school.add_manual(ctx.store, " ".join(a.title), due.timestamp(), end, a.course or "", a.weight or "")
+        print(f"Added: {school.item_line(it, tz, dt.date.today())}")
+        return
+    if a.action == "done":
+        b = ctx.store.get_note(f"school:{ctx.store.today()}") or ctx.school_briefing(save=False)
+        items = b["canvas"]["items"]
+        try:
+            it = items[int(a.title[0]) - 1]
+        except (IndexError, ValueError, TypeError):
+            sys.exit("Usage: optiday school done <number from the list>")
+        school.set_done(ctx.store, it["key"])
+        print(f"Marked as handed in: {it['title']}")
+        return
+    if not ctx.school_enabled():
+        set_config_value("school", "enabled", True)
+        ctx.cfg.setdefault("school", {})["enabled"] = True
+    b = ctx.school_briefing(force=a.refresh)
+    print(b["markdown"])
+    if b["canvas"]["items"]:
+        print("Canvas items, numbered (mark one handed in with: optiday school done <number>):")
+        tz = school.zone(ctx.cfg)
+        for i, it in enumerate(b["canvas"]["items"], 1):
+            print(f"  {i}. {school.item_line(it, tz, dt.date.fromisoformat(b['date'])).replace('**', '')}")
+    if b.get("saved_to"):
+        print(f"\nSaved to {b['saved_to']}")
+    if b.get("replaced"):
+        print(f"Replaced {len(b['replaced'])} pending agent handoff(s) with this briefing.")
+
+
+def cmd_connect_canvas(a) -> None:
+    import getpass
+    from . import school, vault
+    from .config import set_config_value
+    from .net import urlopen  # noqa: F401  (fails early if TLS is broken)
+    url = a.feed or ""
+    if not url:
+        print("In Canvas: Calendar (left sidebar) → 'Calendar Feed' (bottom right) → copy the address.")
+        url = input("Canvas calendar feed address: ").strip()
+    if url:
+        tz = school.zone(load_cfg())
+        today = dt.date.today()
+        start = dt.datetime(today.year, today.month, today.day, tzinfo=tz)
+        try:
+            from . import calendar_source
+            items = school.canvas_from_ics(calendar_source.fetch_ics(url), start, start + dt.timedelta(days=8))
+        except Exception as e:  # noqa: BLE001
+            sys.exit(f"Couldn't read that Canvas feed: {e}")
+        set_config_value("school", "canvas_ics_url", url)
+        print(f"Canvas feed connected: {len(items)} item(s) in the next 7 days.")
+        for it in items[:8]:
+            print("  " + school.item_line(it, tz, today).replace("**", ""))
+    print("\nOptional: a Canvas access token lets OptiDay hide things you've already submitted and show grade")
+    print("weights. Canvas → Account → Settings → '+ New Access Token' (purpose: OptiDay).")
+    base = a.url if a.url is not None else input("Your Canvas address (e.g. https://canvas.myschool.edu), "
+                                                  "or Enter to skip: ").strip()
+    if base:
+        base = base.rstrip("/")
+        if not base.startswith("https://"):
+            base = "https://" + base.split("://")[-1]
+        token = getpass.getpass("Paste the access token (hidden): ").strip()
+        if token:
+            try:
+                data, _ = school._http_json(f"{base}/api/v1/users/self", token)
+            except Exception as e:  # noqa: BLE001
+                sys.exit(f"Canvas didn't accept that token: {e}")
+            vault.set_secret("canvas-token", token)
+            set_config_value("school", "canvas_url", base)
+            print(f"Token works (signed in as {data.get('short_name') or data.get('name') or 'you'}). "
+                  "Saved in your macOS Keychain.")
+    set_config_value("school", "enabled", True)
+    print("\nSchool briefing is on. See it now with: optiday school   (it also opens each morning)")
+    print("Choose Restart OptiDay in the menu bar so the app picks this up.")
+
+
+def load_cfg():
+    from .config import load_config
+    return load_config()
+
+
+def cmd_connect_mail_app(a) -> None:
+    from . import mailapp_source
+    from .config import load_config, set_config_value
+    print("This reads emails waiting on you from the Mac's Mail app: sender, subject, time and whether you")
+    print("replied. Use it for school/work Outlook (Microsoft 365) accounts, which block app passwords.")
+    print("First add the account in System Settings → Internet Accounts → Microsoft Exchange (turn on Mail).\n")
+    try:
+        accounts = mailapp_source.list_accounts()
+    except Exception as e:  # noqa: BLE001
+        sys.exit(f"Couldn't ask Mail for its accounts: {e}\nIf macOS asked for permission, allow it and try again.")
+    if not accounts:
+        sys.exit("Mail has no accounts yet. Add one, open Mail once so it downloads, then run this again.")
+    for i, n in enumerate(accounts, 1):
+        print(f"  {i}. {n}")
+    pick = a.account or input("Which account(s)? Numbers separated by commas: ").strip()
+    chosen = []
+    for p in re.split(r"[,\s]+", pick):
+        if p.isdigit() and 1 <= int(p) <= len(accounts):
+            chosen.append(accounts[int(p) - 1])
+        elif p in accounts:
+            chosen.append(p)
+    if not chosen:
+        sys.exit("No account chosen.")
+    print("Checking (macOS may ask to let OptiDay control Mail: click OK)…")
+    try:
+        msgs = mailapp_source.parse(mailapp_source.fetch_raw(chosen, 3))
+    except Exception as e:  # noqa: BLE001
+        sys.exit(f"Couldn't read Mail: {e}")
+    waiting = mailapp_source.waiting_on_you(msgs)
+    cur = list((load_config().get("email", {}) or {}).get("mail_app_accounts", []))
+    set_config_value("email", "mail_app_accounts", list(dict.fromkeys(cur + chosen)))
+    print(f"Connected. {len(msgs)} inbox emails in the last 3 days, {len(waiting)} look like they're waiting on you.")
+    print("Choose Restart OptiDay in the menu bar to start using it.")
+
+
 def cmd_plan(a) -> None:
     from . import prep
     from .rules import fmt_time
@@ -431,6 +569,22 @@ def main(argv: list[str] | None = None) -> None:
     cc = sub.add_parser("connect-calendar", help="add your calendar's private iCal address")
     cc.add_argument("url", nargs="?")
     cc.set_defaults(fn=cmd_connect_calendar)
+    sc = sub.add_parser("school", help="the school briefing: Canvas, calendar, email, Stellic/portal, plan")
+    sc.add_argument("action", nargs="?", choices=["show", "add", "done"], default="show")
+    sc.add_argument("title", nargs="*", help='for add: the title; for done: the item number')
+    sc.add_argument("--due", help='for add: "YYYY-MM-DD HH:MM"')
+    sc.add_argument("--end", help="for add: end time HH:MM (exams)")
+    sc.add_argument("--course", help="for add: course name")
+    sc.add_argument("--weight", help="for add: e.g. 25%%")
+    sc.add_argument("--refresh", action="store_true", help="fetch everything again now")
+    sc.set_defaults(fn=cmd_school)
+    cv = sub.add_parser("connect-canvas", help="add your Canvas calendar feed (and optional token)")
+    cv.add_argument("--feed", help="Canvas calendar feed address")
+    cv.add_argument("--url", help="Canvas address for the optional token, or '' to skip")
+    cv.set_defaults(fn=cmd_connect_canvas)
+    cm = sub.add_parser("connect-mail-app", help="read Outlook/Microsoft 365 email via the Mail app")
+    cm.add_argument("--account", help="account name or number")
+    cm.set_defaults(fn=cmd_connect_mail_app)
     pl = sub.add_parser("plan", help="today's plan: meetings, emails waiting on you, where you left off")
     pl.add_argument("--drafts", action="store_true", help="print reply drafts too")
     pl.add_argument("--no-ai", action="store_true")

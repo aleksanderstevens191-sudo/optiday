@@ -237,7 +237,7 @@ def plan_html(plan: dict, interactive: bool, today: bool = False) -> str:
 
 _STATUS = {"suggested": ("Waiting for your OK", "pill-mid"), "approved": ("Approved", "pill-good"),
            "running": ("Running…", "pill-good"), "done": ("Done", "pill-good"), "failed": ("Failed", "pill-bad"),
-           "dismissed": ("Dismissed", "pill-mid")}
+           "dismissed": ("Dismissed", "pill-mid"), "replaced": ("Replaced by School briefing", "pill-good")}
 
 
 def agents_html(items: list[dict], interactive: bool, agent_names: dict | None = None,

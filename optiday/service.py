@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import os
 import subprocess
 import sys
 import threading
@@ -122,6 +123,100 @@ class Context:
                 fn(arg)
             except Exception:  # noqa: BLE001
                 log.exception("refreshing %s failed", fn.__name__)
+
+    def refresh_mailapp(self, day: str, force: bool = False, fetch=None) -> dict | None:
+        """Emails waiting on you from the Mail app (Outlook / Microsoft 365 school accounts)."""
+        accounts = [a for a in self.email_cfg().get("mail_app_accounts", []) or [] if str(a).strip()]
+        if not accounts:
+            return None
+        key = f"mailapp:{day}"
+        cur = self.store.get_note(key)
+        if cur and not force and time.time() - cur.get("fetched_at", 0) < 1200:
+            return cur
+        from . import mailapp_source
+        try:
+            raw = (fetch or mailapp_source.fetch_raw)(accounts, int(self.email_cfg().get("days_back", 3)))
+            note = {"needs_reply": mailapp_source.waiting_on_you(mailapp_source.parse(raw)), "error": "",
+                    "fetched_at": time.time()}
+        except Exception as e:  # noqa: BLE001
+            log.warning("Mail app check failed: %s", e)
+            note = dict(cur or {"needs_reply": []}, error=f"Mail app: {str(e)[:200]}", fetched_at=time.time())
+        self.store.put_note(key, day, note)
+        return note
+
+    # -------------------------------------------------------- school briefing
+    def school_enabled(self) -> bool:
+        return bool((self.cfg.get("school", {}) or {}).get("enabled"))
+
+    def school_briefing(self, force: bool = False, save: bool = True, fetch_ics=None, canvas_get=None) -> dict:
+        """The one-page morning school briefing (see school.py). Saved as Markdown too."""
+        from . import school, vault
+        sc = school.school_cfg(self.cfg)
+        tz = school.zone(self.cfg)
+        now = time.time()
+        today_s = self.store.today()
+        today = dt.date.fromisoformat(today_s)
+        yesterday = (today - dt.timedelta(days=1)).isoformat()
+        replaced = school.absorb_handoffs(self.store, self.cfg)
+        try:
+            school.backfill(self.store, self.cfg)
+        except Exception:  # noqa: BLE001
+            log.exception("school backfill failed")
+        # calendar
+        try:
+            cal = self.refresh_calendar(today_s, force=force)
+        except Exception as e:  # noqa: BLE001
+            cal = {"events": [], "errors": [str(e)[:160]]}
+        # email: IMAP inbox + Mail app accounts
+        replies, errors, sources = None, [], []
+        try:
+            mail = self.refresh_email(today_s, force=force)
+        except Exception as e:  # noqa: BLE001
+            mail = {"needs_reply": [], "error": str(e)[:160]}
+        if mail is not None:
+            replies = [dict(r, account=self.email_cfg().get("address", "")) for r in mail.get("needs_reply", [])]
+            sources.append(self.email_cfg().get("address", "email"))
+            if mail.get("error"):
+                errors.append(mail["error"])
+            for r in replies:
+                cached = self.store.get_note(prep.draft_key(r))
+                if cached and cached.get("next_step"):
+                    r["next_step"] = cached["next_step"]
+        try:
+            mapp = self.refresh_mailapp(today_s, force=force)
+        except Exception as e:  # noqa: BLE001
+            mapp = {"needs_reply": [], "error": str(e)[:160]}
+        if mapp is not None:
+            replies = (replies or []) + list(mapp.get("needs_reply", []))
+            sources += list(self.email_cfg().get("mail_app_accounts", []))
+            if mapp.get("error"):
+                errors.append(mapp["error"])
+        email_sec = school.email_section(replies, errors, sources)
+        token = None
+        if sc.get("canvas_url"):
+            try:
+                token = vault.get_secret("canvas-token")
+            except Exception:  # noqa: BLE001
+                token = None
+        canvas = school.canvas_section(self.store, self.cfg, today, tz, fetch_ics=fetch_ics,
+                                       api_get=canvas_get or school._http_json, token=token, force=force)
+        b = school.build(cfg=self.cfg, today=today, tz=tz, now=now, calendar=cal, email=email_sec, canvas=canvas,
+                         degree=school.degree_section(self.store, self.cfg, now),
+                         portals=school.portal_section(self.store, self.cfg, now),
+                         distraction=school.distraction_section(self.cfg, self.store.get_note(f"report:{yesterday}")),
+                         replaced=replaced)
+        md = school.to_markdown(b, tz)
+        b["markdown"] = md
+        if save and sc.get("save_to"):
+            target = sc["save_to"]
+            if os.environ.get("OPTIDAY_HOME") and target == school.school_cfg({})["save_to"]:
+                target = str(self.data_dir / "automation" / "school_briefing.md")  # demo/test home
+            try:
+                b["saved_to"] = str(school.save_markdown(md, target))
+            except OSError as e:
+                log.warning("couldn't save the school briefing: %s", e)
+        self.store.put_note(f"school:{today_s}", today_s, b)
+        return b
 
     # ------------------------------------------------------------ today page
     def today_plan(self, use_ai: bool | None = None) -> dict:
@@ -361,6 +456,22 @@ class Scheduler:
 
     def _morning_brief(self, today: str) -> None:
         self.ctx.store.set_meta(f"brief-sent:{today}", str(time.time()))
+        if self.ctx.school_enabled():
+            self.status = "preparing your school briefing"
+            try:
+                from . import school
+                b = self.ctx.school_briefing()
+            except Exception:  # noqa: BLE001
+                log.exception("school briefing failed")
+            else:
+                mode = str(self.ctx.cfg.report.get("morning_brief", "open")).lower()
+                if self.ctx.cfg.report.get("notify", True):
+                    notify("Your school briefing is ready", school.headline(b, school.zone(self.ctx.cfg)))
+                if mode == "open" and self.dashboard_url:
+                    open_url(f"{self.dashboard_url}/school")
+                return
+            finally:
+                self.status = "idle"
         self.status = "preparing your day"
         try:
             plan = self.ctx.today_plan()

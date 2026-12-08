@@ -170,6 +170,10 @@ def doctor(request: bool = False) -> list[tuple[bool, str, str]]:
         found = shutil.which(conf["command"][0], path=_env()["PATH"])
         rows.append((bool(found), f"Agent '{agent}': {'found ' + found if found else conf['command'][0] + ' not found'}",
                      "Install Claude Code (npm install -g @anthropic-ai/claude-code) or change [agents] in Settings"))
+    vm = cfg.get("vm", {}) or {}
+    if vm.get("host"):
+        from .cloudvm import status as vm_status
+        rows += [(ok, f"Private server: {step}", f"Run: {fix}") for ok, step, fix in vm_status(cfg)[2:]]
     llm = make_llm(cfg)
     if llm is None:
         rows.append((True, "AI analysis is off (provider = none); using built-in rules", ""))

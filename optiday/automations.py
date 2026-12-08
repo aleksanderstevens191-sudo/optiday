@@ -238,6 +238,9 @@ def suggest(store, cfg, day: str, segments: list[Segment], actions: list[dict], 
         from .school import is_school_handoff, learned_portals
         portals = list((cfg.get("school", {}) or {}).get("portal_hosts", [])) + learned_portals(store)
         cands = [c for c in cands if not is_school_handoff(c.get("places", []), portals)]
+    if not (cfg.get("vm", {}) or {}).get("installed"):
+        from .cloudvm import is_console_handoff  # `optiday vm` walks through the Oracle Cloud setup
+        cands = [c for c in cands if not is_console_handoff(c.get("places", []))]
     for c in cands:
         key = c["kind"] + ":" + ",".join(sorted(c.get("places", []))) + c.get("template", "")
         aid = _id(key)

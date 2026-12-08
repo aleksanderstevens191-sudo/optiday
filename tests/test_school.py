@@ -175,6 +175,15 @@ def test_same_title_in_two_courses_is_kept():
     feed_a = {"title": "Quiz 1", "course": "BIO 101", "due": 1020.0}
     manual = {"title": "Quiz 1", "course": "", "due": 1000.0}
     assert len(school.merge_items([a, b], [feed_a], [manual])) == 2
+    nocourse = {"title": "Quiz 1", "course": "", "due": 1000.0}
+    assert len(school.merge_items([nocourse], [dict(a)])) == 1          # either order
+
+
+def test_mail_threads_are_per_account():
+    base = {"from_name": "P", "from_addr": "p@uni.example", "subject": "Hi", "read": False, "msg_id": "", "mine": []}
+    a = dict(base, account="School", ts=1.0, replied=False)
+    b = dict(base, account="Personal", ts=2.0, replied=True)
+    assert [x["account"] for x in mailapp_source.waiting_on_you([a, b])] == ["School"]
 
 
 def test_mail_app_script_never_writes():

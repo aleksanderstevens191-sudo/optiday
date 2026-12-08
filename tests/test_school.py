@@ -163,6 +163,18 @@ def test_mail_app_parse_and_waiting():
     assert len(msgs) == 4 and msgs[0]["ts"] == 6400.0
     w = mailapp_source.waiting_on_you(msgs)
     assert [x["from_addr"] for x in w] == ["rivera@uni.example"]          # not bulk, not replied, not me
+    # an older unanswered message in a thread whose newest message was answered isn't waiting
+    older = dict(msgs[0], ts=1.0, replied=False)
+    newer = dict(msgs[0], subject="Re: Lab partners", replied=True)
+    assert mailapp_source.waiting_on_you([older, newer]) == []
+
+
+def test_same_title_in_two_courses_is_kept():
+    a = {"title": "Quiz 1", "course": "BIO 101", "due": 1000.0}
+    b = {"title": "Quiz 1", "course": "HIST 210", "due": 1000.0}
+    feed_a = {"title": "Quiz 1", "course": "BIO 101", "due": 1020.0}
+    manual = {"title": "Quiz 1", "course": "", "due": 1000.0}
+    assert len(school.merge_items([a, b], [feed_a], [manual])) == 2
 
 
 def test_mail_app_script_never_writes():

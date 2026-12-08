@@ -153,3 +153,19 @@ def test_dialog_parses_osascript(monkeypatch):
                                  "dialog_timeout_seconds"])
 def test_config_defaults(cfg, key):
     assert key in cfg["youtube"]
+
+
+def test_restart_same_day_does_not_ask_or_remind_again(cfg, store):
+    p = make(cfg, store, None, "No")
+    look(p, yt("r1", "TOO LATE FOR YOU"))                                   # ignored
+    screen = "Title\nOpen World Daily\nSubscribe\n2.1M subscribers"
+    look(p, yt("r2", "Everything we know so far"), T0 + 5, ocr=screen)     # No: channel is waste
+    look(p, yt("r3", "Map size compared"), T0 + 10, ocr=screen)            # reminder
+    assert len(p.asker.asked) == 2 and len(p.notes) == 1
+    again = make(cfg, store, "Yes")                                         # OptiDay restarted
+    for i, (vid, title) in enumerate([("r1", "TOO LATE FOR YOU"), ("r2", "Everything we know so far"),
+                                      ("r3", "Map size compared")]):
+        look(again, yt(vid, title), T0 + 60 + i * 5, ocr=screen)
+    assert again.asker.asked == [] and again.notes == []
+    look(again, yt("r1", "TOO LATE FOR YOU"), T0 + 86400)                   # tomorrow: asked again
+    assert len(again.asker.asked) == 1

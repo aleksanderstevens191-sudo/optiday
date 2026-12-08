@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # OptiDay installer for macOS. Safe to run again to update.
-#   bash ~/Downloads/OptiDay-v0.6/install.sh            install / update
-#   bash ~/Downloads/OptiDay-v0.6/install.sh --no-ai    skip installing Ollama + the local model
-#   bash ~/Downloads/OptiDay-v0.6/install.sh --force    install this folder even if it's older
+#   bash ~/Downloads/OptiDay-v0.6.1/install.sh            install / update
+#   bash ~/Downloads/OptiDay-v0.6.1/install.sh --no-ai    skip installing Ollama + the local model
+#   bash ~/Downloads/OptiDay-v0.6.1/install.sh --force    install this folder even if it's older
 set -euo pipefail
 
 # Works no matter which folder you run it from.

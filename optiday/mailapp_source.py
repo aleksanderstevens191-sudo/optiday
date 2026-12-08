@@ -135,12 +135,13 @@ def waiting_on_you(msgs: list[dict]) -> list[dict]:
     """Human emails you haven't replied to (newest per sender+subject)."""
     seen, out = set(), []
     for m in sorted(msgs, key=lambda x: -x["ts"]):
-        if m["replied"] or m["from_addr"] in m["mine"] or is_bulk(m["from_addr"]):
-            continue
-        k = (re.sub(r"^((re|fwd?)\s*:\s*)+", "", m["subject"].strip(), flags=re.I).lower(), m["from_addr"])
+        k = (re.sub(r"^((re|fwd?)\s*:\s*)+", "", m["subject"].strip(), flags=re.I).lower(), m["from_addr"],
+             m["account"])
         if k in seen:
             continue
-        seen.add(k)
+        seen.add(k)  # the newest message of a thread decides, even if it was answered
+        if m["replied"] or m["from_addr"] in m["mine"] or is_bulk(m["from_addr"]):
+            continue
         out.append({"from_name": m["from_name"], "from_addr": m["from_addr"], "subject": m["subject"], "ts": m["ts"],
                     "snippet": "", "asks": False, "account": m["account"], "msg_id": m["msg_id"]})
     return out[:12]

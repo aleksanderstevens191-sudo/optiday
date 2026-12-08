@@ -434,7 +434,10 @@ def merge_items(*groups: list[dict]) -> list[dict]:
     out, seen = [], {}
     for g in groups:
         for it in g:
-            k = (re.sub(r"\W+", "", it["title"].lower()), round(it["due"] / 300))
+            course = re.sub(r"\W+", "", (it.get("course") or "").lower())
+            k = (re.sub(r"\W+", "", it["title"].lower()), round(it["due"] / 300), course)
+            # a copy without a course (feed title with no [course], or added by you) matches any course
+            k = next((kk for kk in seen if kk[:2] == k[:2] and (not course or not kk[2] or kk[2] == course)), k)
             if k in seen:
                 cur = seen[k]
                 for f in ("weight", "course", "end"):

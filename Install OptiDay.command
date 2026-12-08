@@ -1,7 +1,7 @@
 #!/bin/bash
 # Double-click me to install or update OptiDay.
 # If macOS says it "can't be opened", go to System Settings → Privacy & Security, scroll down
-# and click "Open Anyway". Or open Terminal and paste:  bash ~/Downloads/OptiDay-v0.5/install.sh
+# and click "Open Anyway". Or open Terminal and paste:  bash ~/Downloads/OptiDay-v0.6/install.sh
 cd "$(dirname "$0")" || exit 1
 bash ./install.sh
 echo

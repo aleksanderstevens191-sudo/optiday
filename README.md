@@ -78,6 +78,24 @@ read it. Set your goals in Settings under `[live]`.
 
 ![Sample report](docs/sample-report.png)
 
+## "Is this productive?" for YouTube (new in v0.6)
+
+When you click a YouTube video that OptiDay doesn't recognize as productive (it thinks it's a
+waste, or it can't tell), a small pop-up appears on top of the video:
+
+> **Is this productive?** “Everything we know so far” by Some Channel. **No** / **Yes**
+
+**Yes** marks it Learning and **No** marks it Waste, for that video and its channel, exactly like
+the buttons on the Live view, and then you carry on. You're asked once: the same video or
+another video from a channel you already answered for never pops up again. Opening a video from
+a channel you said was a waste gets a quiet notification instead (once per video per day).
+Videos OptiDay already counts as learning never pop up. If you ignore the pop-up it closes
+itself after a minute and that video isn't asked about again until tomorrow.
+
+It costs no extra battery: it reuses the check the recorder already does and only acts when the
+video in front of you changes. Turn it off or tune it in **◉ → Settings…**, section `[youtube]`
+(`ask_if_productive`, `ask_on_shorts`, `remind_known_waste`, `dialog_timeout_seconds`).
+
 ## School briefing (new in v0.5)
 
 One page, once each morning, instead of hopping between ChatGPT/Claude, Canvas, your degree
@@ -107,25 +125,28 @@ Connect, in Terminal (each one once):
 - `optiday school add "Course final" --due "2026-05-04 19:40" --end 21:40 --weight 25%` adds
   something Canvas doesn't list. See [docs/SCHOOL_BRIEFING.md](docs/SCHOOL_BRIEFING.md).
 
-## Already have OptiDay? Upgrade to v0.5 (2 minutes)
+## Already have OptiDay? Upgrade to v0.6 (2 minutes)
 
-1. Double-click **OptiDay-v0.5.zip** so you have a folder called **OptiDay-v0.5** in Downloads.
+1. Double-click **OptiDay-v0.6.zip** so you have a folder called **OptiDay-v0.6** in Downloads.
 2. Open **Terminal**, paste this exact line, and press Enter:
    ```
-   bash ~/Downloads/OptiDay-v0.5/install.sh
+   bash ~/Downloads/OptiDay-v0.6/install.sh
    ```
-   Use the **v0.5** folder. At the end, the installer offers to delete older OptiDay folders
-   in Downloads: type **y**. Your history and settings are kept (they live in Application
-   Support, not in Downloads). Running an older v0.4 folder by mistake is safe: it stops,
-   changes nothing, and prints the right line. The v0.2 and v0.3 folders don't have that check.
-3. Run `~/.local/bin/optiday connect-canvas`, then click **◉ → School briefing**.
+   Use the **v0.6** folder. At the end, the installer offers to delete older OptiDay folders
+   in Downloads: type **y**. Your history, settings and video answers are kept (they live in
+   Application Support, not in Downloads). Running an older v0.4 or v0.5 folder by mistake is
+   safe: it stops, changes nothing, and prints the right line. The v0.2 and v0.3 folders don't
+   have that check.
+3. Open a YouTube video OptiDay isn't sure about: the "Is this productive?" pop-up appears.
+   New to v0.5's school briefing? Run `~/.local/bin/optiday connect-canvas`, then click
+   **◉ → School briefing**.
 
 ## Install (about 10 minutes, once)
 
-1. Double-click the downloaded zip so you have a folder called **OptiDay-v0.5** in Downloads.
+1. Double-click the downloaded zip so you have a folder called **OptiDay-v0.6** in Downloads.
 2. Open **Terminal** and paste this line, then press Enter (it works from any folder):
    ```
-   bash ~/Downloads/OptiDay-v0.5/install.sh
+   bash ~/Downloads/OptiDay-v0.6/install.sh
    ```
    Or double-click **Install OptiDay.command** inside the folder. If macOS says it can't be
    opened, go to System Settings → Privacy & Security, scroll down and click **Open Anyway**.

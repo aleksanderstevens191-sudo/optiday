@@ -7,7 +7,7 @@ One place decides, so the live view and the reports always agree. In order:
 3. ai      the local model judged it                   (only when plugged in and the model is installed)
 4. learned it looks like videos you already marked    (shared words in the title)
 5. rules   the title clearly says so                   ("tutorial", "lecture", "prank", "official video"…)
-6. otherwise "not sure", and the Live view asks you once.
+6. otherwise "not sure", and OptiDay asks you once (a pop-up when you open it, or on the Live view).
 
 Everything stays in the encrypted database on this Mac.
 """

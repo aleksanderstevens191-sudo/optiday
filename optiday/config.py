@@ -95,6 +95,19 @@ distraction_budget_minutes = 30
 # During a focus session, notify you after this long on something distracting.
 drift_alert_seconds = 60
 
+[youtube]
+# When you open a YouTube video OptiDay doesn't recognize as productive ("waste" or "not sure"),
+# a small pop-up asks "Is this productive?". Yes = Learning, No = Waste. Your answer is remembered
+# for that video and its channel, so you're only asked once.
+ask_if_productive = true
+# Also ask about YouTube Shorts (each Short is its own video, so this can get chatty).
+ask_on_shorts = false
+# A quiet notification when you open a video from a channel you already said was a waste
+# (at most once per video per day).
+remind_known_waste = true
+# Close the pop-up by itself if you don't answer (seconds). You'll be asked again tomorrow.
+dialog_timeout_seconds = 60
+
 [email]
 # Optional. Lets OptiDay see the emails you sent (exact times) and the ones waiting for your
 # reply, so it can prepare drafts for tomorrow. Set up with:  optiday connect-email

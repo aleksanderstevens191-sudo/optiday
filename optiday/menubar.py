@@ -165,7 +165,11 @@ def run_app() -> None:
     keep = [macos.keep_awake_for_recording(),
             macos.watch_workspace(on_switch=rec.poke, on_sleep=rec.on_sleep, on_wake=rec.poke)]
     ctx.poke = rec.poke
-    rec.listeners.append(ctx.live_state().ingest)
+    live = ctx.live_state()
+    rec.listeners.append(live.ingest)
+    from .video_prompt import VideoPrompter   # "Is this productive?" for YouTube videos
+    rec.listeners.append(VideoPrompter(ctx.cfg, ctx.store, judge=live.judge, label=live.label_video,
+                                       notify=notify).ingest)
     from .school import ScreenWatcher
     rec.listeners.append(ScreenWatcher(ctx.store, ctx.cfg).ingest)
     threading.Thread(target=rec.run, args=(stop,), name="recorder", daemon=True).start()

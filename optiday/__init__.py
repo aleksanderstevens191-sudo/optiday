@@ -1,2 +1,2 @@
 """OptiDay: a private, on-device tracker that tells you what you did today and how to work better."""
-__version__ = "0.5.0"
+__version__ = "0.6.0"

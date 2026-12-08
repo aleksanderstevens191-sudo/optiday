@@ -150,6 +150,16 @@ degree_name = "Stellic"
 # A copy of each morning's briefing, as Markdown (only readable by you).
 save_to = "~/.optiday/automation/school_briefing.md"
 
+[vm]
+# Your private AI server (set up with `optiday vm`). Filled in for you; edit only if you move it.
+provider = ""
+region = ""
+host = ""
+user = "ubuntu"
+key = "~/.ssh/optiday_vm"
+model = ""
+installed = false
+
 [agents]
 # OptiDay spots tedious things you repeat and suggests handing them to an agent.
 # NOTHING runs until you click Approve on the suggestion. Approved tasks run at this time the

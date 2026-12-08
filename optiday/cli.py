@@ -307,6 +307,115 @@ def cmd_connect_calendar(a) -> None:
     print("Choose Restart OptiDay in the menu bar to start using it.")
 
 
+def cmd_vm(a) -> None:
+    """Private AI server on Oracle Cloud's Always Free tier, one step at a time."""
+    from . import cloudvm
+    from .config import load_config, set_config_value
+    from .service import open_url
+    cfg = load_config()
+    v = cloudvm.vm_cfg(cfg)
+    region = a.region or v.get("region", "")
+    if a.region:
+        set_config_value("vm", "region", a.region)
+    try:
+        from .service import Context
+        ctx = Context(cfg)
+        for it in cloudvm.absorb_handoffs(ctx.store, cfg):
+            print(f"(Replaced the suggestion “{it['title']}” with this setup.)")
+    except Exception:  # noqa: BLE001
+        pass
+
+    if a.action == "status":
+        steps = cloudvm.status(cfg)
+        print("Private AI server (Oracle Cloud Always Free)\n")
+        for i, (ok, step, _fix) in enumerate(steps, 1):
+            print(f"  {'✓' if ok else '○'} {i}. {step}")
+        nxt = next((fix for ok, _s, fix in steps if not ok), None)
+        print(f"\nNext: {nxt}" if nxt else "\nAll set. OptiDay's AI runs on your own server. Check: optiday doctor")
+        return
+
+    if a.action == "key":
+        pub, created = cloudvm.ensure_key(cfg)
+        text = pub.read_text().strip()
+        copied = cloudvm.copy_to_clipboard(text)
+        print(("Made a new SSH key for the server: " if created else "Your server SSH key: ") + str(pub))
+        print(text)
+        print("\nCopied to the clipboard." if copied else "")
+        print("Next: optiday vm create" + ("" if region else " --region <your home region, e.g. us-phoenix-1>"))
+        return
+
+    if a.action == "create":
+        pub, _ = cloudvm.ensure_key(cfg)
+        cloudvm.copy_to_clipboard(pub.read_text().strip())
+        if not region:
+            print("Tip: add --region (e.g. us-phoenix-1, us-ashburn-1) so the page opens in your home region.\n")
+        print("On Oracle's Create compute instance page, pick:\n")
+        for i, s in enumerate(cloudvm.console_steps(pub), 1):
+            print(f"  {i}. {s}")
+        url = cloudvm.create_url(region)
+        print(f"\nOpening {url}")
+        if not a.no_open:
+            open_url(url)
+        return
+
+    if a.action == "retry":
+        pub, _ = cloudvm.ensure_key(cfg)
+        print(f"This asks Oracle for ONE Always Free machine ({cloudvm.FREE_SHAPE}, {cloudvm.FREE_OCPUS} OCPUs, "
+              f"{cloudvm.FREE_MEMORY_GB} GB, {cloudvm.BOOT_VOLUME_GB} GB disk) named {cloudvm.DISPLAY_NAME}, every "
+              f"{a.every:g} min for up to {a.hours:g} h until there's capacity. It never asks for more than the free "
+              "allowance and changes nothing else in your account.")
+        if not a.yes and input("Go ahead? [y/N] ").strip().lower() not in ("y", "yes"):
+            print("Stopped. Nothing was created.")
+            return
+        try:
+            res = cloudvm.retry_launch(pub, a.every, a.hours, region=region)
+        except cloudvm.VMError as e:
+            sys.exit(str(e))
+        except KeyboardInterrupt:
+            sys.exit("\nStopped. Nothing was created.")
+        print(f"\nCreated {cloudvm.DISPLAY_NAME} in {res['ad']}.")
+        if res["ip"]:
+            set_config_value("vm", "host", res["ip"])
+            set_config_value("vm", "provider", "oracle")
+            print(f"Public IP: {res['ip']}\nNext: optiday vm finish {res['ip']}")
+        else:
+            print("Find its Public IP in the console (Compute → Instances), then: optiday vm finish <IP>")
+        return
+
+    if a.action == "finish":
+        host = a.host or v.get("host", "")
+        if not host:
+            sys.exit("Usage: optiday vm finish <server public IP>")
+        user = a.user or v.get("user") or cloudvm.DEFAULT_USER
+        model = a.model or v.get("model") or cloudvm.DEFAULT_MODEL
+        key = cloudvm.key_path(cfg)
+        if not key.exists():
+            sys.exit("No server key yet. Run: optiday vm key   (and add it to the server)")
+        target = f"{user}@{host}"
+        set_config_value("vm", "host", host)
+        set_config_value("vm", "provider", v.get("provider") or "oracle")
+        set_config_value("vm", "model", model)
+        print(f"1/3 Waiting for {target} to accept the key…")
+        if not cloudvm.wait_for_ssh(target, key):
+            sys.exit(f"Couldn't log in to {target} with {key}. Is the instance RUNNING, is the IP right, and was "
+                     f"the key from 'optiday vm key' pasted when it was created?")
+        print(f"2/3 Installing Ollama and {model} on the server (bound to 127.0.0.1 only; a few minutes)…")
+        if cloudvm.install_on_server(target, key, model).returncode != 0:
+            sys.exit("Setup on the server failed (see above). Fix it and run this again; it picks up where it stopped.")
+        set_config_value("vm", "installed", True)
+        print("3/3 Connecting OptiDay through an encrypted SSH tunnel…")
+        from .system import connect_vm, restart_agent
+        connect_vm(target, identity=str(key), model=model)
+        if cloudvm.tunnel_ready(model):
+            print(f"\nDone. OptiDay's AI now runs on your own server ({model}).")
+        else:
+            print("\nThe tunnel is installed but the model didn't answer yet. Check in a minute: optiday doctor")
+        if restart_agent():
+            print("Restarted OptiDay so it uses the server.")
+        print("Switch back to this Mac any time: optiday disconnect-vm")
+        return
+
+
 def cmd_school(a) -> None:
     from . import school
     from .config import set_config_value
@@ -494,7 +603,7 @@ def cmd_agents(a) -> None:
     from . import automations
     from .service import Context
     ctx = Context()
-    if a.action in ("approve", "dismiss", "run"):
+    if a.action in ("approve", "dismiss", "run", "unapprove"):
         if not a.id:
             sys.exit(f"Usage: optiday agents {a.action} <id>")
         item = automations.update(ctx.store, ctx.cfg, a.id, "run_now" if a.action == "run" else a.action)
@@ -516,6 +625,7 @@ def cmd_agents(a) -> None:
         if a.verbose_tasks:
             print("    Task: " + it["task"].replace("\n", "\n          "))
     print("\nApprove with: optiday agents approve <id>   (or use the Today page in the dashboard)")
+    print("Changed your mind about an approved one? optiday agents unapprove <id>")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -556,6 +666,17 @@ def main(argv: list[str] | None = None) -> None:
     v.add_argument("--model", default="", help="model name on the server, e.g. qwen2.5:14b")
     v.set_defaults(fn=cmd_connect_vm)
     sub.add_parser("disconnect-vm").set_defaults(fn=cmd_disconnect_vm)
+    vm = sub.add_parser("vm", help="set up a free private AI server on Oracle Cloud, step by step")
+    vm.add_argument("action", nargs="?", choices=["status", "key", "create", "retry", "finish"], default="status")
+    vm.add_argument("host", nargs="?", help="for finish: the server's public IP")
+    vm.add_argument("--region", default="", help="Oracle region, e.g. us-phoenix-1")
+    vm.add_argument("--user", default="", help="login user on the server (Ubuntu images: ubuntu)")
+    vm.add_argument("--model", default="", help="model to install (default qwen2.5:7b)")
+    vm.add_argument("--every", type=float, default=5, help="for retry: minutes between rounds")
+    vm.add_argument("--hours", type=float, default=6, help="for retry: give up after this long")
+    vm.add_argument("--yes", action="store_true", help="for retry: don't ask before creating")
+    vm.add_argument("--no-open", action="store_true", help="for create: don't open the browser")
+    vm.set_defaults(fn=cmd_vm)
     sub.add_parser("live", help="open the live view (great on a second monitor)").set_defaults(fn=cmd_live)
     en = sub.add_parser("energy", help="measure how much energy OptiDay uses (paste the output to Claude)")
     en.add_argument("--seconds", type=int, default=10)
@@ -595,7 +716,8 @@ def main(argv: list[str] | None = None) -> None:
     hr.add_argument("--no-ai", action="store_true")
     hr.set_defaults(fn=cmd_hours)
     ag = sub.add_parser("agents", help="tasks OptiDay suggests handing to an agent")
-    ag.add_argument("action", nargs="?", choices=["list", "approve", "dismiss", "run"], default="list")
+    ag.add_argument("action", nargs="?", choices=["list", "approve", "dismiss", "run", "unapprove"],
+                    default="list")
     ag.add_argument("id", nargs="?")
     ag.add_argument("--all", action="store_true", help="include dismissed and old tasks")
     ag.add_argument("--tasks", dest="verbose_tasks", action="store_true", help="print the full instructions")

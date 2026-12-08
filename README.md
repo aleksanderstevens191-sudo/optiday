@@ -260,11 +260,18 @@ can confirm it stays tiny on your Mac. Change the behavior under `[power]` in Se
 
 ## Run the AI on your own private server (optional)
 
-This is useful if your Mac is low on memory or you want a bigger model. Any Ubuntu/Debian VM
-works. A GPU is best, but a CPU with 32 GB RAM is fine for an evening batch.
+This is useful if your Mac is low on memory or you want the AI off your laptop battery.
+
+**Free, guided (Oracle Cloud Always Free):** `optiday vm` walks you through it one step at a time:
+an SSH key just for the server, the exact settings to pick on Oracle's Create instance page, an
+optional `optiday vm retry` that keeps asking for the free Arm machine when Oracle says "Out of
+capacity", then `optiday vm finish <ip>` installs the model and connects OptiDay. See
+[docs/PRIVATE_VM.md](docs/PRIVATE_VM.md).
+
+**Any server you already have:** any Ubuntu/Debian VM works. A GPU is best, but a CPU with 32 GB RAM is fine for an evening batch.
 
 ```
-scp deploy/vm/setup-vm.sh you@your-server:
+scp optiday/vm/setup-vm.sh you@your-server:
 ssh you@your-server 'bash setup-vm.sh qwen2.5:14b'
 optiday connect-vm you@your-server --model qwen2.5:14b
 optiday doctor
@@ -325,6 +332,7 @@ morning     first use after 6am: refresh calendar + inbox → open the Today pag
 | `optiday/dashboard.py` | Local web dashboard and the video relabel buttons |
 | `optiday/menubar.py` | Menu bar app (rumps) that runs everything |
 | `optiday/system.py` | Start-at-login, private VM tunnel, setup check |
+| `optiday/cloudvm.py` | `optiday vm`: guided Oracle Cloud Always Free server, capacity retry, install + connect |
 | `optiday/summaries.py` | Hour-by-hour summaries and the "what you got done" list |
 | `optiday/prep.py` | Tomorrow's plan: meetings with context, replies with drafts, where you left off |
 | `optiday/email_source.py` | Read-only IMAP: emails you sent, and emails waiting for you |
@@ -365,7 +373,7 @@ each person keeps their data on their Mac and chooses to share only totals, neve
    of "Python", plus a drag-to-Applications installer (py2app now, native Swift later).
 2. An onboarding window that walks through permissions and the profile questions.
 3. Weekly and monthly trends, longer-term goals, and "compare to your best day".
-4. Licensing and payments, auto-update, and a one-click private-VM setup for Pro users.
+4. Licensing and payments, auto-update, and private-VM setup on more clouds (Hetzner, AWS).
 
 ## License
 

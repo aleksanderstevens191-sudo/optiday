@@ -90,7 +90,7 @@ the buttons on the Live view, and then you carry on. You're asked once: the same
 another video from a channel you already answered for never pops up again. Opening a video from
 a channel you said was a waste gets a quiet notification instead (once per video per day).
 Videos OptiDay already counts as learning never pop up. If you ignore the pop-up it closes
-itself after a minute and that video isn't asked about again until tomorrow.
+itself after a minute and that video isn't asked about again until tomorrow, even if OptiDay restarts.
 
 It costs no extra battery: it reuses the check the recorder already does and only acts when the
 video in front of you changes. Turn it off or tune it in **◉ → Settings…**, section `[youtube]`
@@ -125,16 +125,16 @@ Connect, in Terminal (each one once):
 - `optiday school add "Course final" --due "2026-05-04 19:40" --end 21:40 --weight 25%` adds
   something Canvas doesn't list. See [docs/SCHOOL_BRIEFING.md](docs/SCHOOL_BRIEFING.md).
 
-## Already have OptiDay? Upgrade to v0.6 (2 minutes)
+## Already have OptiDay? Upgrade to v0.6.1 (2 minutes)
 
-1. Double-click **OptiDay-v0.6.zip** so you have a folder called **OptiDay-v0.6** in Downloads.
+1. Double-click **OptiDay-v0.6.1.zip** so you have a folder called **OptiDay-v0.6.1** in Downloads.
 2. Open **Terminal**, paste this exact line, and press Enter:
    ```
-   bash ~/Downloads/OptiDay-v0.6/install.sh
+   bash ~/Downloads/OptiDay-v0.6.1/install.sh
    ```
-   Use the **v0.6** folder. At the end, the installer offers to delete older OptiDay folders
+   Use the **v0.6.1** folder. At the end, the installer offers to delete older OptiDay folders
    in Downloads: type **y**. Your history, settings and video answers are kept (they live in
-   Application Support, not in Downloads). Running an older v0.4 or v0.5 folder by mistake is
+   Application Support, not in Downloads). Running an older v0.4, v0.5 or v0.6 folder by mistake is
    safe: it stops, changes nothing, and prints the right line. The v0.2 and v0.3 folders don't
    have that check.
 3. Open a YouTube video OptiDay isn't sure about: the "Is this productive?" pop-up appears.
@@ -143,10 +143,10 @@ Connect, in Terminal (each one once):
 
 ## Install (about 10 minutes, once)
 
-1. Double-click the downloaded zip so you have a folder called **OptiDay-v0.6** in Downloads.
+1. Double-click the downloaded zip so you have a folder called **OptiDay-v0.6.1** in Downloads.
 2. Open **Terminal** and paste this line, then press Enter (it works from any folder):
    ```
-   bash ~/Downloads/OptiDay-v0.6/install.sh
+   bash ~/Downloads/OptiDay-v0.6.1/install.sh
    ```
    Or double-click **Install OptiDay.command** inside the folder. If macOS says it can't be
    opened, go to System Settings → Privacy & Security, scroll down and click **Open Anyway**.

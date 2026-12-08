@@ -24,6 +24,7 @@ from . import rules, videos
 log = logging.getLogger("optiday.video_prompt")
 
 YES, NO = "Yes", "No"
+HANDLED = "video-prompted:"   # note per day: videos already asked or reminded about (survives restarts)
 
 _DIALOG = """on run argv
   set msg to item 1 of argv
@@ -122,7 +123,7 @@ class VideoPrompter:
         self._last_vid = v["id"]
         day = self.store.day_of(snap.ts)
         if day != self._day:
-            self._day, self._seen = day, set()
+            self._day, self._seen = day, self._load_handled(day)
         if v["id"] in self._seen:
             return
         if v["kind"] == "short" and not s.get("ask_on_shorts", False):
@@ -136,23 +137,41 @@ class VideoPrompter:
             return
         if src in ("you", "channel"):
             # You already answered for this video or channel: never ask again.
-            self._seen.add(v["id"])
             if lab == videos.WASTE and s.get("remind_known_waste", True) and self.notify:
                 why = (f"You said {verdict['channel']} is a waste of time." if src == "channel"
                        else "You said this video is a waste of time.")
-                self.notify("YouTube: not productive", f"{why} Still want to watch “{v['title'][:60]}”?")
+                if self._mark_handled(v["id"]):
+                    self.notify("YouTube: not productive", f"{why} Still want to watch “{v['title'][:60]}”?")
             return
         if not s.get("ask_if_productive", True):
             return
         if not self._busy.acquire(blocking=False):
             self._last_vid = None    # a pop-up is already open: look at this video again next time
             return
-        self._seen.add(v["id"])
+        self._mark_handled(v["id"])
         args = (v, verdict, snap.app if rules.is_browser(snap.app, snap.bundle_id) else "")
         if self.background:
             threading.Thread(target=self._ask, args=args, name="video-prompt", daemon=True).start()
         else:
             self._ask(*args)
+
+    def _load_handled(self, day: str) -> set[str]:
+        try:
+            return set(self.store.get_note(HANDLED + day) or [])
+        except Exception:  # noqa: BLE001
+            log.exception("couldn't load today's asked videos")
+            return set()
+
+    def _mark_handled(self, vid: str) -> bool:
+        """Remember (across restarts) that this video was asked or reminded about today."""
+        if vid in self._seen:
+            return False
+        self._seen.add(vid)
+        try:
+            self.store.put_note(HANDLED + self._day, self._day, sorted(self._seen))
+        except Exception:  # noqa: BLE001
+            log.exception("couldn't save today's asked videos")
+        return True
 
     def _ask(self, video: dict, verdict: dict, app: str) -> None:
         try:

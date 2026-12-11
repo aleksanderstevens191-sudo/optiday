@@ -302,7 +302,53 @@ def load_config(path: Path | None = None, write_default: bool = True) -> Config:
     except tomllib.TOMLDecodeError as e:  # keep running with defaults, but say why
         print(f"[optiday] config.toml has an error ({e}); using defaults", file=sys.stderr)
         user = {}
+    else:
+        if write_default:
+            add_missing_sections(path, user)
     return Config(_deep_merge(DEFAULTS, user))
+
+
+# Sections that are the user's own lists: never fill them with example entries.
+_NO_BACKFILL = {"projects", "categories"}
+
+
+def _default_blocks() -> dict[str, str]:
+    """Split DEFAULT_CONFIG_TOML into one text block per top-level section, comments included.
+    Sub-tables such as [agents.claude] stay inside their parent's block."""
+    blocks: dict[str, list[str]] = {}
+    current = None
+    for line in DEFAULT_CONFIG_TOML.splitlines():
+        m = re.match(r"^\[([A-Za-z0-9_]+)(?:\.[^\]]+)?\]\s*$", line)
+        if m and m.group(1) not in blocks:
+            current = m.group(1)
+            blocks[current] = []
+        if current:
+            blocks[current].append(line)
+    return {k: "\n".join(v).rstrip() for k, v in blocks.items()}
+
+
+def add_missing_sections(path: Path, user: dict | None = None) -> list[str]:
+    """Append any settings section that a newer OptiDay added but this config.toml predates,
+    with its comments, so new settings show up in Settings…. Existing lines are never changed.
+    Values are the defaults, so OptiDay behaves exactly the same as before. Returns what was added."""
+    try:
+        text = path.read_text()
+        if user is None:
+            user = tomllib.loads(text)
+    except (OSError, tomllib.TOMLDecodeError):
+        return []
+    added = [name for name, block in _default_blocks().items()
+             if name not in user and name not in _NO_BACKFILL]
+    if not added:
+        return []
+    blocks = _default_blocks()
+    extra = "\n\n".join(blocks[n] for n in added)
+    note = "# Added by a newer version of OptiDay (defaults, nothing changed). Edit freely."
+    try:
+        path.write_text(text.rstrip("\n") + "\n\n" + note + "\n" + extra + "\n")
+    except OSError:
+        return []
+    return added
 
 
 def set_config_value(section: str, key: str, value: Any, path: Path | None = None) -> None:

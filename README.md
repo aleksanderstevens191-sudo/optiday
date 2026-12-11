@@ -287,10 +287,9 @@ with `provider = "openai"`.
 
 ## Settings you might want to change
 
-All settings are in `~/Library/Application Support/OptiDay/config.toml` (open it from ◉ → Settings…)
+All settings are in `~/Library/Application Support/OptiDay/config.toml` (open it from ◉ → Settings…).
 When you update OptiDay, any new settings sections are added to the end of your existing file
 (with their defaults and comments), so you can always find them there. Your own values are never changed.
-
 
 - `[profile] about_me / goals / useful_video_topics`: tell the AI what counts as useful for *you*.
   This drives the YouTube verdicts and the coaching.
